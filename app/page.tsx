@@ -5,7 +5,7 @@ import type { EmailBlock, EmailTemplate, Integration, VariableMode } from '@/lib
 import { SYNTAX_PRESETS, blocksToHtml, extractVariables } from '@/lib/template-engine';
 import { uid, safeJsonParse, slugify } from '@/lib/utils';
 
-type ViewTab = 'editor' | 'canvas' | 'variables' | 'integrations' | 'test' | 'ai';
+type ViewTab = 'properties' | 'variables' | 'integrations' | 'test' | 'ai';
 type Device = 'mobile' | 'tablet' | 'desktop';
 type Theme = 'light' | 'dark';
 
@@ -13,24 +13,24 @@ const emptyTemplate: Partial<EmailTemplate> = {
   name: 'Untitled Template',
   slug: 'untitled-template',
   category: 'transactional',
-  subject: 'Xin chào {{name}}',
-  preheader: '',
+  subject: 'Xin chào {{name}} / Hello {{name}}',
+  preheader: 'Xem thông tin quan trọng tại đây / Read important info here',
   html: '',
   text: '',
   syntax: SYNTAX_PRESETS.mustache,
-  sampleVariables: { name: 'Demo User' },
+  sampleVariables: { name: 'Khách hàng / Customer' },
   blocks: [],
 };
 
 const blockDefaults: Record<EmailBlock['type'], Record<string, string>> = {
-  banner: { imageUrl: 'https://dummyimage.com/1280x420/e0f2fe/0f172a&text=Email+Banner', alt: 'Banner' },
-  heading: { text: 'Xin chào {{name}}', subtext: 'Nội dung phụ ngắn gọn.' },
-  text: { html: '<p>Thêm nội dung email tại đây...</p>' },
-  button: { label: 'Xem chi tiết', url: '{{action_url}}' },
-  info: { title: 'Thông tin', html: 'Mã tham chiếu: {{reference_code}}<br>Ngày: {{date}}' },
-  qr: { imageUrl: 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data={{qr_payload}}', caption: 'Quét mã để tiếp tục' },
+  banner: { imageUrl: 'https://dummyimage.com/1280x420/e0f2fe/0f172a&text=Banner+Email', alt: 'Banner' },
+  heading: { text: 'Xin chào {{name}} / Hello {{name}}', subtext: 'Nội dung phụ ngắn gọn / Short subtitle text.' },
+  text: { html: '<p>Thêm nội dung email của bạn tại đây... / Add your email body text here...</p>' },
+  button: { label: 'Xem chi tiết / View Details', url: '{{action_url}}' },
+  info: { title: 'Thông tin / Details', html: 'Mã tham chiếu: {{reference_code}}<br>Ngày: {{date}}' },
+  qr: { imageUrl: 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data={{qr_payload}}', caption: 'Quét mã để tiếp tục / Scan to continue' },
   divider: {},
-  footer: { text: 'Bạn nhận được email này vì đã sử dụng dịch vụ của chúng tôi.' },
+  footer: { text: 'Bạn nhận được email này vì đã sử dụng dịch vụ của chúng tôi. / You received this email because you are using our services.' },
 };
 
 function esc(input: string) {
@@ -65,7 +65,14 @@ export default function HomePage() {
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [draft, setDraft] = useState<EmailTemplate | null>(null);
-  const [tab, setTab] = useState<ViewTab>('editor');
+  
+  // Sidebar state
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  
+  // Right inspector tab and active block
+  const [tab, setTab] = useState<ViewTab>('properties');
+  const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
+  
   const [device, setDevice] = useState<Device>('desktop');
   const [theme, setTheme] = useState<Theme>('light');
   const [query, setQuery] = useState('');
@@ -76,7 +83,7 @@ export default function HomePage() {
   const [selectedIntegrationId, setSelectedIntegrationId] = useState('');
   const [testTo, setTestTo] = useState('');
   const [testFrom, setTestFrom] = useState('');
-  const [status, setStatus] = useState<{ type: 'ok' | 'error' | 'info'; message: string }>({ type: 'info', message: 'Ready' });
+  const [status, setStatus] = useState<{ type: 'ok' | 'error' | 'info'; message: string }>({ type: 'info', message: 'Sẵn sàng / Ready' });
   const [aiPrompt, setAiPrompt] = useState('Tạo email xác nhận đặt phòng khách sạn song ngữ Việt/Anh, dùng biến {{name}}, {{booking_code}}, {{checkin}}, {{checkout}}, {{room_name}}, {{action_url}}. Giọng văn thân thiện, chuyên nghiệp, minimal.');
 
   async function loadAll() {
@@ -103,6 +110,7 @@ export default function HomePage() {
     if (item) {
       setDraft(JSON.parse(JSON.stringify(item)));
       setVariableJson(JSON.stringify(item.sampleVariables || {}, null, 2));
+      setActiveBlockId(null);
     }
   }, [selectedId, templates]);
 
@@ -140,33 +148,33 @@ export default function HomePage() {
     const res = await api<{ template: EmailTemplate }>(`/api/templates/${draft.id}`, { method: 'PUT', body: JSON.stringify(payload) });
     setTemplates((prev) => prev.map((t) => (t.id === res.template.id ? res.template : t)));
     setDraft(res.template);
-    setStatus({ type: 'ok', message: 'Đã lưu template.' });
+    setStatus({ type: 'ok', message: 'Đã lưu template thành công / Template saved successfully.' });
   }
 
   async function createTemplate() {
     const res = await api<{ template: EmailTemplate }>('/api/templates', { method: 'POST', body: JSON.stringify(emptyTemplate) });
     setTemplates((prev) => [res.template, ...prev]);
     setSelectedId(res.template.id);
-    setStatus({ type: 'ok', message: 'Đã tạo template mới.' });
+    setStatus({ type: 'ok', message: 'Đã tạo template mới / Created a new template.' });
   }
 
   async function duplicateTemplate() {
     if (!draft) return;
-    const clone = { ...draft, id: undefined, name: `${draft.name} Copy`, slug: `${draft.slug}-copy` } as any;
+    const clone = { ...draft, id: undefined, name: `${draft.name} Sao chép / Copy`, slug: `${draft.slug}-copy` } as any;
     const res = await api<{ template: EmailTemplate }>('/api/templates', { method: 'POST', body: JSON.stringify(clone) });
     setTemplates((prev) => [res.template, ...prev]);
     setSelectedId(res.template.id);
-    setStatus({ type: 'ok', message: 'Đã duplicate template.' });
+    setStatus({ type: 'ok', message: 'Đã sao chép template / Duplicated template.' });
   }
 
   async function removeTemplate() {
-    if (!draft || !confirm(`Xoá template "${draft.name}"?`)) return;
+    if (!draft || !confirm(`Xoá template "${draft.name}"? / Delete template "${draft.name}"?`)) return;
     await api(`/api/templates/${draft.id}`, { method: 'DELETE' });
     const next = templates.filter((t) => t.id !== draft.id);
     setTemplates(next);
     setSelectedId(next[0]?.id || '');
     setDraft(next[0] || null);
-    setStatus({ type: 'ok', message: 'Đã xoá template.' });
+    setStatus({ type: 'ok', message: 'Đã xoá template / Deleted template.' });
   }
 
   function exportHtml() {
@@ -178,12 +186,16 @@ export default function HomePage() {
   function syncHtmlFromBlocks() {
     if (!draft) return;
     updateDraft({ html: blocksToHtml(draft.blocks || [], draft.preheader || '') });
-    setStatus({ type: 'ok', message: 'Đã regenerate HTML từ canvas blocks.' });
+    setStatus({ type: 'ok', message: 'Đã đồng bộ HTML từ các khối / Regenerated HTML from canvas blocks.' });
   }
 
   function addBlock(type: EmailBlock['type']) {
     if (!draft) return;
-    updateDraft({ blocks: [...(draft.blocks || []), { id: uid('block'), type, props: blockDefaults[type] }] });
+    const newId = uid('block');
+    const newBlock: EmailBlock = { id: newId, type, props: { ...blockDefaults[type] } };
+    updateDraft({ blocks: [...(draft.blocks || []), newBlock] });
+    setActiveBlockId(newId);
+    setTab('properties');
   }
 
   function updateBlock(id: string, props: Record<string, string>) {
@@ -191,7 +203,8 @@ export default function HomePage() {
     updateDraft({ blocks: (draft.blocks || []).map((b) => (b.id === id ? { ...b, props: { ...b.props, ...props } } : b)) });
   }
 
-  function moveBlock(id: string, dir: -1 | 1) {
+  function moveBlock(id: string, dir: -1 | 1, e: React.MouseEvent) {
+    e.stopPropagation();
     if (!draft) return;
     const arr = [...(draft.blocks || [])];
     const idx = arr.findIndex((b) => b.id === id);
@@ -201,9 +214,13 @@ export default function HomePage() {
     updateDraft({ blocks: arr });
   }
 
-  function removeBlock(id: string) {
+  function removeBlock(id: string, e: React.MouseEvent) {
+    e.stopPropagation();
     if (!draft) return;
     updateDraft({ blocks: (draft.blocks || []).filter((b) => b.id !== id) });
+    if (activeBlockId === id) {
+      setActiveBlockId(null);
+    }
   }
 
   async function saveIntegration() {
@@ -215,7 +232,7 @@ export default function HomePage() {
     setIntegrations((prev) => (integrationDraft.id ? prev.map((i) => (i.id === res.integration.id ? res.integration : i)) : [res.integration, ...prev]));
     setIntegrationDraft(res.integration);
     setSelectedIntegrationId(res.integration.id);
-    setStatus({ type: 'ok', message: 'Đã lưu integration.' });
+    setStatus({ type: 'ok', message: 'Đã lưu tích hợp / Saved integration.' });
   }
 
   function editIntegration(item: Integration) {
@@ -224,27 +241,28 @@ export default function HomePage() {
   }
 
   async function deleteIntegration(item: Integration) {
-    if (!confirm(`Xoá integration "${item.name}"?`)) return;
+    if (!confirm(`Xoá tích hợp "${item.name}"? / Delete integration "${item.name}"?`)) return;
     await api(`/api/integrations/${item.id}`, { method: 'DELETE' });
     setIntegrations((prev) => prev.filter((i) => i.id !== item.id));
-    setStatus({ type: 'ok', message: 'Đã xoá integration.' });
+    setStatus({ type: 'ok', message: 'Đã xoá tích hợp / Deleted integration.' });
   }
 
   async function syncTemplate() {
-    if (!draft || !selectedIntegrationId) return setStatus({ type: 'error', message: 'Chọn integration trước.' });
+    if (!draft || !selectedIntegrationId) return setStatus({ type: 'error', message: 'Chọn tích hợp trước / Select an integration first.' });
     const res = await api<any>('/api/sync', { method: 'POST', body: JSON.stringify({ templateId: draft.id, integrationId: selectedIntegrationId, variables }) });
-    setStatus({ type: res.ok ? 'ok' : 'error', message: `Sync response ${res.status}: ${res.responsePreview || 'OK'}` });
+    setStatus({ type: res.ok ? 'ok' : 'error', message: `Phản hồi đồng bộ / Sync status: ${res.status} · ${res.responsePreview || 'OK'}` });
   }
 
   async function sendTest() {
     if (!draft) return;
-    if (!testTo) return setStatus({ type: 'error', message: 'Nhập email nhận test.' });
+    if (!testTo) return setStatus({ type: 'error', message: 'Nhập email nhận / Enter a recipient email.' });
     const res = await api<any>('/api/send-test', { method: 'POST', body: JSON.stringify({ templateId: draft.id, integrationId: selectedIntegrationId || undefined, to: testTo, from: testFrom || undefined, variables }) });
-    setStatus({ type: res.ok ? 'ok' : 'error', message: `Send test: ${res.messageId || res.responsePreview || 'Done'}` });
+    setStatus({ type: res.ok ? 'ok' : 'error', message: `Gửi thử / Send test: ${res.messageId || res.responsePreview || 'Done'}` });
   }
 
   async function generateAiDraft() {
     try {
+      setStatus({ type: 'info', message: 'Đang sinh nội dung bằng AI... / Generating with AI...' });
       const res = await api<any>('/api/ai/draft', { method: 'POST', body: JSON.stringify({ prompt: aiPrompt }) });
       if (!draft) return;
       updateDraft({
@@ -255,104 +273,751 @@ export default function HomePage() {
         sampleVariables: res.sampleVariables || draft.sampleVariables,
       });
       if (res.sampleVariables) setVariableJson(JSON.stringify(res.sampleVariables, null, 2));
-      setStatus({ type: 'ok', message: 'AI draft đã được áp vào template hiện tại.' });
+      setStatus({ type: 'ok', message: 'AI draft đã được áp dụng vào template / AI draft applied to current template.' });
     } catch (err) {
       setStatus({ type: 'error', message: err instanceof Error ? err.message : 'AI draft failed' });
     }
   }
 
   if (!draft) {
-    return <div className="main"><button className="btn primary" onClick={createTemplate}>Tạo template đầu tiên</button></div>;
+    return (
+      <div className="main" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>
+        <button className="btn primary" onClick={createTemplate}>
+          Tạo template đầu tiên / Create First Template
+        </button>
+      </div>
+    );
   }
 
+  // Get active block properties if set
+  const activeBlock = draft.blocks?.find((b) => b.id === activeBlockId);
+
   return (
-    <div className="app">
+    <div className={`app ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`}>
+      
+      {/* 1. COLLAPSIBLE TEMPLATES LIST SIDEBAR */}
       <aside className="sidebar">
-        <div className="brand"><div className="logo" /><div><h1>AI Email Template Studio</h1><p>Local-first template editor</p></div></div>
-        <input className="search" placeholder="Tìm template..." value={query} onChange={(e) => setQuery(e.target.value)} />
-        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}><button className="btn small primary" onClick={createTemplate}>+ New</button><button className="btn small" onClick={loadAll}>Reload</button></div>
+        <div className="brand">
+          <div className="logo" />
+          <div>
+            <h1>Template Studio</h1>
+            <p>Trình soạn thảo email local / Local-first editor</p>
+          </div>
+        </div>
+        
+        <input 
+          className="search" 
+          placeholder="Tìm template... / Search templates..." 
+          value={query} 
+          onChange={(e) => setQuery(e.target.value)} 
+        />
+        
+        <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+          <button className="btn small primary" style={{ flex: 1 }} onClick={createTemplate}>
+            + Mới / New
+          </button>
+          <button className="btn small" onClick={loadAll}>
+            Tải lại / Reload
+          </button>
+        </div>
+        
         <div className="template-list">
           {filteredTemplates.map((t) => (
-            <button key={t.id} className={`template-card ${t.id === selectedId ? 'active' : ''}`} onClick={() => setSelectedId(t.id)}>
-              <strong>{t.name}</strong><small>{t.category} · {t.slug}</small>
+            <button 
+              key={t.id} 
+              className={`template-card ${t.id === selectedId ? 'active' : ''}`} 
+              onClick={() => setSelectedId(t.id)}
+            >
+              <strong>{t.name}</strong>
+              <small>{t.category} · {t.slug}</small>
             </button>
           ))}
         </div>
       </aside>
 
-      <main className="main">
-        <section className="topbar">
-          <div><strong>{draft.name}</strong><div className="help">Updated {new Date(draft.updatedAt).toLocaleString()} · Variables: {variablesFound.join(', ') || 'none'}</div></div>
-          <div className="actions"><button className="btn" onClick={saveDraft}>Save</button><button className="btn" onClick={duplicateTemplate}>Duplicate</button><button className="btn blue" onClick={exportHtml}>Export HTML</button><button className="btn" onClick={syncTemplate}>Sync API</button><button className="btn danger" onClick={removeTemplate}>Delete</button></div>
-        </section>
+      {/* MAIN WORKSPACE WRAPPER */}
+      <div className="main-workspace">
+        
+        {/* TOPBAR PANEL */}
+        <header className="topbar">
+          <div className="topbar-info">
+            <button 
+              className="btn small" 
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              title="Danh sách template / Toggle Template List"
+              style={{ padding: '6px 8px' }}
+            >
+              {sidebarOpen ? '◀ Danh sách / Hide List' : '▶ Danh sách / Show List'}
+            </button>
+            <div>
+              <span className="topbar-title">{draft.name}</span>
+              <span className="topbar-meta">
+                {' '}· Đã cập nhật / Updated: {new Date(draft.updatedAt).toLocaleTimeString()} · Biến / Vars: {variablesFound.join(', ') || 'none'}
+              </span>
+            </div>
+          </div>
+          
+          <div className="topbar-actions">
+            <button className="btn small primary" onClick={saveDraft}>Lưu / Save</button>
+            <button className="btn small" onClick={duplicateTemplate}>Nhân bản / Duplicate</button>
+            <button className="btn small blue" onClick={exportHtml}>Xuất HTML / Export</button>
+            <button className="btn small danger" onClick={removeTemplate}>Xóa / Delete</button>
+          </div>
+        </header>
 
-        <div className="tabs">
-          {(['editor','canvas','variables','integrations','test','ai'] as ViewTab[]).map((x) => <button key={x} className={`tab ${tab === x ? 'active' : ''}`} onClick={() => setTab(x)}>{x}</button>)}
-        </div>
-
-        <div className="grid">
-          <section className="panel">
-            {tab === 'editor' && <EditorTab draft={draft} updateDraft={updateDraft} />}
-            {tab === 'canvas' && <CanvasTab draft={draft} addBlock={addBlock} updateBlock={updateBlock} moveBlock={moveBlock} removeBlock={removeBlock} syncHtmlFromBlocks={syncHtmlFromBlocks} />}
-            {tab === 'variables' && <VariablesTab variableJson={variableJson} setVariableJson={setVariableJson} variablesFound={variablesFound} />}
-            {tab === 'integrations' && <IntegrationsTab integrations={integrations} integrationDraft={integrationDraft} setIntegrationDraft={setIntegrationDraft} integrationConfigJson={integrationConfigJson} setIntegrationConfigJson={setIntegrationConfigJson} saveIntegration={saveIntegration} editIntegration={editIntegration} deleteIntegration={deleteIntegration} />}
-            {tab === 'test' && <TestTab integrations={integrations} selectedIntegrationId={selectedIntegrationId} setSelectedIntegrationId={setSelectedIntegrationId} testTo={testTo} setTestTo={setTestTo} testFrom={testFrom} setTestFrom={setTestFrom} sendTest={sendTest} syncTemplate={syncTemplate} />}
-            {tab === 'ai' && <AiTab aiPrompt={aiPrompt} setAiPrompt={setAiPrompt} generateAiDraft={generateAiDraft} />}
+        {/* 3-COLUMN WORKSPACE GRID */}
+        <div className="workspace-grid">
+          
+          {/* COLUMN 1: LAYOUT OUTLINE & BASIC GENERAL SETTINGS */}
+          <section className="column-layout">
+            <div className="section-title">
+              <span>CÀI ĐẶT / GENERAL</span>
+            </div>
+            
+            <div className="field">
+              <label>Tên Template / Template Name</label>
+              <input 
+                className="input" 
+                value={draft.name} 
+                onChange={(e) => updateDraft({ name: e.target.value, slug: slugify(e.target.value) })} 
+              />
+            </div>
+            <div className="field">
+              <label>Tiêu đề thư / Subject Line</label>
+              <input 
+                className="input" 
+                value={draft.subject} 
+                onChange={(e) => updateDraft({ subject: e.target.value })} 
+              />
+            </div>
+            <div className="field">
+              <label>Đoạn xem trước / Email Preheader</label>
+              <input 
+                className="input" 
+                value={draft.preheader || ''} 
+                onChange={(e) => updateDraft({ preheader: e.target.value })} 
+              />
+            </div>
+            
+            <div className="section-divider" />
+            
+            <div className="section-title">
+              <span>THÊM KHỐI / ADD BLOCKS</span>
+            </div>
+            
+            <div className="block-presets">
+              <button className="btn small" onClick={() => addBlock('banner')}>+ Banner</button>
+              <button className="btn small" onClick={() => addBlock('heading')}>+ Tiêu đề / Head</button>
+              <button className="btn small" onClick={() => addBlock('text')}>+ Văn bản / Text</button>
+              <button className="btn small" onClick={() => addBlock('button')}>+ Nút / Button</button>
+              <button className="btn small" onClick={() => addBlock('info')}>+ Bảng tin / Info</button>
+              <button className="btn small" onClick={() => addBlock('qr')}>+ Mã QR / QR</button>
+              <button className="btn small" onClick={() => addBlock('divider')}>+ Ngăn cách / Line</button>
+              <button className="btn small" onClick={() => addBlock('footer')}>+ Chân trang / Foot</button>
+            </div>
+            
+            <div className="section-divider" />
+            
+            <div className="section-title">
+              <span>BỐ CỤC KHỐI / BLOCK LAYOUT</span>
+            </div>
+            
+            <div className="notice">
+              Bấm vào khối bên dưới để sửa thuộc tính ở panel bên phải.<br />
+              Click block to edit properties in right panel.
+            </div>
+            
+            <div className="block-list">
+              {(draft.blocks || []).map((b, idx) => {
+                let previewText = '';
+                if (b.type === 'heading') previewText = b.props.text;
+                else if (b.type === 'text') previewText = b.props.html?.replace(/<[^>]*>/g, '');
+                else if (b.type === 'button') previewText = b.props.label;
+                else if (b.type === 'banner') previewText = b.props.imageUrl;
+                else if (b.type === 'info') previewText = b.props.title;
+                else if (b.type === 'qr') previewText = b.props.caption;
+                else if (b.type === 'footer') previewText = b.props.text;
+                
+                return (
+                  <div 
+                    key={b.id} 
+                    className={`block-item ${b.id === activeBlockId ? 'active' : ''}`}
+                    onClick={() => {
+                      setActiveBlockId(b.id);
+                      setTab('properties');
+                    }}
+                  >
+                    <div className="block-item-header">
+                      <span className="block-item-title">
+                        <strong>{idx + 1}.</strong> {b.type}
+                      </span>
+                      <div className="block-item-actions">
+                        <button className="btn small icon-only" title="Lên / Move Up" onClick={(e) => moveBlock(b.id, -1, e)}>↑</button>
+                        <button className="btn small icon-only" title="Xuống / Move Down" onClick={(e) => moveBlock(b.id, 1, e)}>↓</button>
+                        <button className="btn small icon-only danger" title="Xóa / Delete" onClick={(e) => removeBlock(b.id, e)}>✕</button>
+                      </div>
+                    </div>
+                    {previewText && (
+                      <div className="block-item-preview">
+                        {previewText.length > 35 ? previewText.substring(0, 35) + '...' : previewText}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            
+            <div style={{ height: '30px' }} />
           </section>
 
-          <section className="panel">
+          {/* COLUMN 2: VISUAL EMAIL PREVIEW CANVAS */}
+          <section className="column-preview">
             <div className="preview-toolbar">
-              <div><h2 style={{ margin: 0 }}>Live preview</h2><div className="help">Subject: {renderLocal(draft.subject, variables, draft)}</div></div>
-              <div className="actions">
-                {(['mobile','tablet','desktop'] as Device[]).map((x) => <button key={x} className={`btn small ${device === x ? 'primary' : ''}`} onClick={() => setDevice(x)}>{x}</button>)}
-                {(['light','dark'] as Theme[]).map((x) => <button key={x} className={`btn small ${theme === x ? 'primary' : ''}`} onClick={() => setTheme(x)}>{x}</button>)}
+              <div>
+                <span className="preview-toolbar-title">XEM TRƯỚC / LIVE PREVIEW</span>
+                <span className="preview-toolbar-meta" title={renderLocal(draft.subject, variables, draft)}>
+                  Subject: {renderLocal(draft.subject, variables, draft) || '(Trống / Empty)'}
+                </span>
+              </div>
+              <div className="actions" style={{ gap: 4 }}>
+                {(['mobile', 'tablet', 'desktop'] as Device[]).map((x) => (
+                  <button 
+                    key={x} 
+                    className={`btn small ${device === x ? 'primary' : ''}`} 
+                    onClick={() => setDevice(x)}
+                    style={{ textTransform: 'capitalize', fontSize: '10px', padding: '3px 6px' }}
+                  >
+                    {x === 'mobile' ? 'M-phone' : x === 'tablet' ? 'Tablet' : 'Desktop'}
+                  </button>
+                ))}
+                <span style={{ borderLeft: '1px solid var(--border)', margin: '0 4px', height: '14px' }} />
+                {(['light', 'dark'] as Theme[]).map((x) => (
+                  <button 
+                    key={x} 
+                    className={`btn small ${theme === x ? 'primary' : ''}`} 
+                    onClick={() => setTheme(x)}
+                    style={{ textTransform: 'capitalize', fontSize: '10px', padding: '3px 6px' }}
+                  >
+                    {x === 'light' ? 'Light' : 'Dark'}
+                  </button>
+                ))}
               </div>
             </div>
-            <div className={`preview-wrap ${theme}`}><div className={`device ${device}`}><iframe title="email-preview" srcDoc={renderedHtml} /></div></div>
+            
+            <div className={`preview-wrap ${theme}`}>
+              <div className={`device ${device}`}>
+                <iframe title="email-preview" srcDoc={renderedHtml} />
+              </div>
+            </div>
           </section>
+
+          {/* COLUMN 3: CONTEXTUAL INSPECTOR PANEL */}
+          <section className="column-inspector">
+            
+            {/* INSPECTOR TABBAR */}
+            <div className="inspector-tabs">
+              <button 
+                className={`inspector-tab ${tab === 'properties' ? 'active' : ''}`} 
+                onClick={() => setTab('properties')}
+              >
+                Thuộc tính / Params
+              </button>
+              <button 
+                className={`inspector-tab ${tab === 'variables' ? 'active' : ''}`} 
+                onClick={() => setTab('variables')}
+              >
+                Biến / Vars
+              </button>
+              <button 
+                className={`inspector-tab ${tab === 'integrations' ? 'active' : ''}`} 
+                onClick={() => setTab('integrations')}
+              >
+                Tích hợp / APIS
+              </button>
+              <button 
+                className={`inspector-tab ${tab === 'test' ? 'active' : ''}`} 
+                onClick={() => setTab('test')}
+              >
+                Gửi thử / Send
+              </button>
+              <button 
+                className={`inspector-tab ${tab === 'ai' ? 'active' : ''}`} 
+                onClick={() => setTab('ai')}
+              >
+                Trợ lý AI / AI
+              </button>
+            </div>
+
+            {/* INSPECTOR VIEWPORTS */}
+            <div className="inspector-content">
+              
+              {/* TAB 1: PROPERTIES (BLOCK PROPERTIES OR GENERAL SETTINGS) */}
+              {tab === 'properties' && (
+                <div>
+                  {activeBlock ? (
+                    <div>
+                      <div className="section-title">
+                        <span>THUỘC TÍNH BLOCK / PROPERTIES</span>
+                        <button className="btn small" onClick={() => setActiveBlockId(null)}>✕ Đóng / Close</button>
+                      </div>
+                      <div className="notice" style={{ textTransform: 'uppercase', fontWeight: 600 }}>
+                        Loại / Type: {activeBlock.type}
+                      </div>
+                      
+                      {activeBlock.type === 'banner' && (
+                        <div>
+                          <div className="field">
+                            <label>Đường dẫn ảnh / Image URL</label>
+                            <input 
+                              className="input" 
+                              value={activeBlock.props.imageUrl || ''} 
+                              onChange={(e) => updateBlock(activeBlock.id, { imageUrl: e.target.value })} 
+                            />
+                          </div>
+                          <div className="field">
+                            <label>Văn bản thay thế / Alt Text</label>
+                            <input 
+                              className="input" 
+                              value={activeBlock.props.alt || ''} 
+                              onChange={(e) => updateBlock(activeBlock.id, { alt: e.target.value })} 
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {activeBlock.type === 'heading' && (
+                        <div>
+                          <div className="field">
+                            <label>Tiêu đề chính / Heading Text</label>
+                            <input 
+                              className="input" 
+                              value={activeBlock.props.text || ''} 
+                              onChange={(e) => updateBlock(activeBlock.id, { text: e.target.value })} 
+                            />
+                          </div>
+                          <div className="field">
+                            <label>Tiêu đề phụ / Subtitle text</label>
+                            <input 
+                              className="input" 
+                              value={activeBlock.props.subtext || ''} 
+                              onChange={(e) => updateBlock(activeBlock.id, { subtext: e.target.value })} 
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {activeBlock.type === 'text' && (
+                        <div>
+                          <div className="field">
+                            <label>Nội dung HTML / Rich HTML Text</label>
+                            <textarea 
+                              className="textarea" 
+                              style={{ minHeight: '200px' }}
+                              value={activeBlock.props.html || ''} 
+                              onChange={(e) => updateBlock(activeBlock.id, { html: e.target.value })} 
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {activeBlock.type === 'button' && (
+                        <div>
+                          <div className="field">
+                            <label>Nhãn nút / Button Label</label>
+                            <input 
+                              className="input" 
+                              value={activeBlock.props.label || ''} 
+                              onChange={(e) => updateBlock(activeBlock.id, { label: e.target.value })} 
+                            />
+                          </div>
+                          <div className="field">
+                            <label>Đường dẫn / Button URL</label>
+                            <input 
+                              className="input" 
+                              value={activeBlock.props.url || ''} 
+                              onChange={(e) => updateBlock(activeBlock.id, { url: e.target.value })} 
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {activeBlock.type === 'info' && (
+                        <div>
+                          <div className="field">
+                            <label>Tiêu đề bảng / Title</label>
+                            <input 
+                              className="input" 
+                              value={activeBlock.props.title || ''} 
+                              onChange={(e) => updateBlock(activeBlock.id, { title: e.target.value })} 
+                            />
+                          </div>
+                          <div className="field">
+                            <label>Nội dung chi tiết (HTML) / Info HTML content</label>
+                            <textarea 
+                              className="textarea" 
+                              value={activeBlock.props.html || ''} 
+                              onChange={(e) => updateBlock(activeBlock.id, { html: e.target.value })} 
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {activeBlock.type === 'qr' && (
+                        <div>
+                          <div className="field">
+                            <label>Đường dẫn ảnh QR / QR image source template</label>
+                            <input 
+                              className="input" 
+                              value={activeBlock.props.imageUrl || ''} 
+                              onChange={(e) => updateBlock(activeBlock.id, { imageUrl: e.target.value })} 
+                            />
+                          </div>
+                          <div className="field">
+                            <label>Chú thích QR / Caption text</label>
+                            <input 
+                              className="input" 
+                              value={activeBlock.props.caption || ''} 
+                              onChange={(e) => updateBlock(activeBlock.id, { caption: e.target.value })} 
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {activeBlock.type === 'divider' && (
+                        <div className="notice" style={{ background: '#fffbeb', border: '1px solid #fef3c7', color: '#92400e' }}>
+                          Khối đường kẻ ngang phân cách không có thuộc tính tùy chỉnh nào.<br />
+                          This divider block has no adjustable properties.
+                        </div>
+                      )}
+
+                      {activeBlock.type === 'footer' && (
+                        <div>
+                          <div className="field">
+                            <label>Nội dung chân trang / Footer Content Text</label>
+                            <textarea 
+                              className="textarea" 
+                              value={activeBlock.props.text || ''} 
+                              onChange={(e) => updateBlock(activeBlock.id, { text: e.target.value })} 
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="section-title">
+                        <span>CẤU HÌNH THƯ / TEMPLATE CONFIG</span>
+                      </div>
+                      
+                      <div className="row">
+                        <div className="field">
+                          <label>Phân loại / Category</label>
+                          <input 
+                            className="input" 
+                            value={draft.category} 
+                            onChange={(e) => updateDraft({ category: e.target.value })} 
+                          />
+                        </div>
+                        <div className="field">
+                          <label>Slug đường dẫn</label>
+                          <input 
+                            className="input" 
+                            value={draft.slug} 
+                            onChange={(e) => updateDraft({ slug: e.target.value })} 
+                          />
+                        </div>
+                      </div>
+
+                      <div className="field">
+                        <label>Cú pháp biến / Syntax Presets</label>
+                        <select 
+                          className="select" 
+                          value={draft.syntax.mode} 
+                          onChange={(e) => updateDraft({ 
+                            syntax: { 
+                              ...(e.target.value === 'custom' ? draft.syntax : (SYNTAX_PRESETS as Record<string, any>)[e.target.value]), 
+                              mode: e.target.value as VariableMode 
+                            } 
+                          })}
+                        >
+                          <option value="mustache">Ngoặc kép / Double braces {"{{}}"}</option>
+                          <option value="dollarMustache">Đô la Ngoặc kép / Dollar braces {"{{$}}"}</option>
+                          <option value="brace">Ngoặc đơn / Single braces {"{}"}</option>
+                          <option value="custom">Tùy biến / Custom regex</option>
+                        </select>
+                      </div>
+
+                      {draft.syntax.mode === 'custom' && (
+                        <div>
+                          <div className="row">
+                            <div className="field">
+                              <label>Token Mở / Open Token</label>
+                              <input 
+                                className="input" 
+                                value={draft.syntax.openToken} 
+                                onChange={(e) => updateDraft({ syntax: { ...draft.syntax, openToken: e.target.value } })} 
+                              />
+                            </div>
+                            <div className="field">
+                              <label>Token Đóng / Close Token</label>
+                              <input 
+                                className="input" 
+                                value={draft.syntax.closeToken} 
+                                onChange={(e) => updateDraft({ syntax: { ...draft.syntax, closeToken: e.target.value } })} 
+                              />
+                            </div>
+                          </div>
+                          <div className="field">
+                            <label>Tiền tố biến / Variable prefix</label>
+                            <input 
+                              className="input" 
+                              value={draft.syntax.namePrefix || ''} 
+                              placeholder="Ví dụ: $" 
+                              onChange={(e) => updateDraft({ syntax: { ...draft.syntax, namePrefix: e.target.value } })} 
+                            />
+                          </div>
+                        </div>
+                      )}
+                      
+                      <div className="section-divider" />
+
+                      <div className="section-title">
+                        <span>HTML RAW CODE EDITOR</span>
+                      </div>
+                      
+                      <div className="notice" style={{ background: '#fef2f2', border: '1px solid #fee2e2', color: '#991b1b' }}>
+                        Chỉnh sửa mã HTML raw trực tiếp tại đây sẽ ghi đè thiết kế Canvas khối.<br />
+                        Editing raw HTML directly will decouple the template from the visual canvas blocks.
+                        <button className="btn small primary" style={{ marginTop: 8, display: 'block', width: '100%' }} onClick={syncHtmlFromBlocks}>
+                          Đồng bộ từ khối Canvas / Sync from Canvas
+                        </button>
+                      </div>
+                      
+                      <div className="field">
+                        <label>Mã nguồn HTML / HTML Source</label>
+                        <textarea 
+                          className="textarea html-editor" 
+                          value={draft.html} 
+                          onChange={(e) => updateDraft({ html: e.target.value })} 
+                        />
+                      </div>
+                      
+                      <div className="field">
+                        <label>Bản chữ thay thế / Plain Text Fallback</label>
+                        <textarea 
+                          className="textarea" 
+                          value={draft.text || ''} 
+                          onChange={(e) => updateDraft({ text: e.target.value })} 
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* TAB 2: VARIABLES */}
+              {tab === 'variables' && (
+                <div>
+                  <div className="section-title">
+                    <span>BIẾN MẪU PREVIEW / SAMPLE VARIABLES</span>
+                  </div>
+                  <div className="notice">
+                    Nhập dữ liệu JSON mẫu để giả lập preview email.<br />
+                    Input mock JSON payload to simulate dynamic mail.
+                  </div>
+                  
+                  <div style={{ marginBottom: 12, fontSize: '11px' }}>
+                    <strong>Biến tìm thấy / Found variables in template: </strong>
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
+                      {variablesFound.map(v => (
+                        <span key={v} className="kbd" style={{ background: '#e0f2fe', borderColor: '#bae6fd', color: '#0369a1' }}>{v}</span>
+                      ))}
+                      {variablesFound.length === 0 && <span style={{ color: 'var(--muted)' }}>Không có / None</span>}
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <label>JSON mẫu / Sample JSON</label>
+                    <textarea 
+                      className="textarea html-editor" 
+                      style={{ minHeight: '320px' }}
+                      value={variableJson} 
+                      onChange={(e) => setVariableJson(e.target.value)} 
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: INTEGRATIONS */}
+              {tab === 'integrations' && (
+                <div>
+                  <div className="section-title">
+                    <span>CẤU HÌNH TÍCH HỢP / INTEGRATIONS</span>
+                  </div>
+                  <div className="notice">
+                    Tích hợp Postmark/SendGrid/Mailchimp hoặc SMTP server để đồng bộ và gửi thử.<br />
+                    Configure integration credentials (Postmark, SendGrid, SMTP etc.) for live testing.
+                  </div>
+
+                  <div className="field">
+                    <label>Tên / Name</label>
+                    <input 
+                      className="input" 
+                      value={integrationDraft.name || ''} 
+                      onChange={(e) => setIntegrationDraft({ ...integrationDraft, name: e.target.value })} 
+                    />
+                  </div>
+
+                  <div className="field">
+                    <label>Loại / Integration Type</label>
+                    <select 
+                      className="select" 
+                      value={integrationDraft.type || 'generic_api'} 
+                      onChange={(e) => setIntegrationDraft({ ...integrationDraft, type: e.target.value as Integration['type'] })}
+                    >
+                      <option value="generic_api">Generic API / API tùy chọn</option>
+                      <option value="postmark">Postmark preset</option>
+                      <option value="sendgrid">SendGrid preset</option>
+                      <option value="mailchimp">Mailchimp preset</option>
+                      <option value="smtp">SMTP server</option>
+                    </select>
+                  </div>
+
+                  <div className="field">
+                    <label>Config JSON / Cấu hình chi tiết JSON</label>
+                    <textarea 
+                      className="textarea" 
+                      style={{ minHeight: '140px', fontFamily: 'monospace', fontSize: '11px' }}
+                      value={integrationConfigJson} 
+                      onChange={(e) => setIntegrationConfigJson(e.target.value)} 
+                    />
+                  </div>
+
+                  <button className="btn primary small" style={{ width: '100%', marginBottom: 16 }} onClick={saveIntegration}>
+                    Lưu tích hợp / Save Integration
+                  </button>
+
+                  <div className="section-title" style={{ fontSize: '12px' }}>
+                    <span>CÁC KẾT NỐI ĐÃ LƯU / SAVED APIS</span>
+                  </div>
+
+                  {integrations.map((i) => (
+                    <div className="integration-card" key={i.id}>
+                      <header>
+                        <div>
+                          <strong style={{ fontSize: '12px' }}>{i.name}</strong>
+                          <div className="topbar-meta">{i.type} · {i.enabled ? 'Đang bật / Active' : 'Tắt / Disabled'}</div>
+                        </div>
+                        <div className="actions" style={{ gap: 4 }}>
+                          <button className="btn small" style={{ padding: '2px 6px', fontSize: '10px' }} onClick={() => editIntegration(i)}>Sửa / Edit</button>
+                          <button className="btn small danger" style={{ padding: '2px 6px', fontSize: '10px' }} onClick={() => deleteIntegration(i)}>Xóa / Del</button>
+                        </div>
+                      </header>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* TAB 4: TEST & SYNC */}
+              {tab === 'test' && (
+                <div>
+                  <div className="section-title">
+                    <span>GỬI THỬ & ĐỒNG BỘ / LIVE TESTING</span>
+                  </div>
+                  <div className="notice">
+                    Chọn kết nối API hoặc SMTP đã cấu hình ở tab Tích hợp để gửi thử nghiệm.<br />
+                    Select a credential set to test send standard templates.
+                  </div>
+
+                  <div className="field">
+                    <label>Kết nối sử dụng / Active Integration</label>
+                    <select 
+                      className="select" 
+                      value={selectedIntegrationId} 
+                      onChange={(e) => setSelectedIntegrationId(e.target.value)}
+                    >
+                      <option value="">-- Chọn một cấu hình / Select Integration --</option>
+                      {integrations.map((i) => (
+                        <option key={i.id} value={i.id}>{i.name} ({i.type})</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="field">
+                    <label>Người nhận / Recipient Email (To)</label>
+                    <input 
+                      className="input" 
+                      value={testTo} 
+                      onChange={(e) => setTestTo(e.target.value)} 
+                      placeholder="vd: you@domain.com" 
+                    />
+                  </div>
+
+                  <div className="field">
+                    <label>Người gửi (Tùy chọn) / Sender Email (From)</label>
+                    <input 
+                      className="input" 
+                      value={testFrom} 
+                      onChange={(e) => setTestFrom(e.target.value)} 
+                      placeholder="vd: marketing@company.com" 
+                    />
+                  </div>
+
+                  <div className="actions" style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <button className="btn primary" style={{ width: '100%' }} onClick={sendTest}>
+                      ✉ Gửi Email Thử Nghiệm / Send Test Email
+                    </button>
+                    <button className="btn" style={{ width: '100%' }} onClick={syncTemplate}>
+                      ☁ Đồng Bộ Lên API / Sync Template to Server
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 5: AI HELPERS */}
+              {tab === 'ai' && (
+                <div>
+                  <div className="section-title">
+                    <span>TRỢ LÝ AI SOẠN EMAIL / AI DRAFT HELPER</span>
+                  </div>
+                  <div className="notice">
+                    Trợ lý AI sẽ tự động sinh Subject, Preheader, HTML content và Biến phù hợp từ yêu cầu của bạn.<br />
+                    AI assistant will generate Subject, Preheader, HTML blocks layout, and vars based on your prompt.
+                  </div>
+
+                  <div className="field">
+                    <label>Yêu cầu soạn thảo / Prompt request</label>
+                    <textarea 
+                      className="textarea" 
+                      style={{ minHeight: '140px' }}
+                      value={aiPrompt} 
+                      onChange={(e) => setAiPrompt(e.target.value)} 
+                    />
+                  </div>
+
+                  <button className="btn primary" style={{ width: '100%', marginTop: 8 }} onClick={generateAiDraft}>
+                    ⚡ Sinh mẫu bằng AI / Generate with AI
+                  </button>
+                </div>
+              )}
+
+            </div>
+            
+            {/* Sidebar Inspector Footer Note */}
+            <div className="footer-note">
+              Data được lưu local trong <span className="kbd">data/*.json</span>.<br />
+              Local file database storage format.
+            </div>
+          </section>
+
         </div>
 
-        <div className={`status ${status.type === 'ok' ? 'ok' : status.type === 'error' ? 'error' : ''}`}>{status.message}</div>
-        <div className="footer-note">Data được lưu local trong thư mục <span className="kbd">data/*.json</span>. Không đưa secret lên production nếu chưa thêm encryption/permission.</div>
-      </main>
+        {/* Global Toast Status Bar */}
+        <div className={`status ${status.type === 'ok' ? 'ok' : status.type === 'error' ? 'error' : ''}`}>
+          {status.message}
+        </div>
+      </div>
+
     </div>
   );
-}
-
-function EditorTab({ draft, updateDraft }: { draft: EmailTemplate; updateDraft: (patch: Partial<EmailTemplate>) => void }) {
-  return <div>
-    <h2>Template editor</h2>
-    <div className="row"><div className="field"><label>Name</label><input className="input" value={draft.name} onChange={(e) => updateDraft({ name: e.target.value, slug: slugify(e.target.value) })} /></div><div className="field"><label>Slug</label><input className="input" value={draft.slug} onChange={(e) => updateDraft({ slug: e.target.value })} /></div></div>
-    <div className="row"><div className="field"><label>Category</label><input className="input" value={draft.category} onChange={(e) => updateDraft({ category: e.target.value })} /></div><div className="field"><label>Variable syntax</label><select className="select" value={draft.syntax.mode} onChange={(e) => updateDraft({ syntax: { ...(e.target.value === 'custom' ? draft.syntax : (SYNTAX_PRESETS as Record<string, any>)[e.target.value]), mode: e.target.value as VariableMode } })}><option value="mustache">Double braces</option><option value="dollarMustache">Dollar braces</option><option value="brace">Single braces</option><option value="custom">Custom</option></select></div></div>
-    <div className="row"><div className="field"><label>Open token</label><input className="input" value={draft.syntax.openToken} onChange={(e) => updateDraft({ syntax: { ...draft.syntax, openToken: e.target.value } })} /></div><div className="field"><label>Close token</label><input className="input" value={draft.syntax.closeToken} onChange={(e) => updateDraft({ syntax: { ...draft.syntax, closeToken: e.target.value } })} /></div></div>
-    <div className="field"><label>Name prefix</label><input className="input" value={draft.syntax.namePrefix || ''} placeholder="Ví dụ $ nếu dùng dollar braces" onChange={(e) => updateDraft({ syntax: { ...draft.syntax, namePrefix: e.target.value } })} /></div>
-    <div className="field"><label>Subject</label><input className="input" value={draft.subject} onChange={(e) => updateDraft({ subject: e.target.value })} /></div>
-    <div className="field"><label>Preheader</label><input className="input" value={draft.preheader || ''} onChange={(e) => updateDraft({ preheader: e.target.value })} /></div>
-    <div className="field"><label>HTML</label><textarea className="textarea html-editor" value={draft.html} onChange={(e) => updateDraft({ html: e.target.value })} /></div>
-    <div className="field"><label>Text fallback</label><textarea className="textarea" value={draft.text || ''} onChange={(e) => updateDraft({ text: e.target.value })} /></div>
-  </div>;
-}
-
-function CanvasTab(props: { draft: EmailTemplate; addBlock: (type: EmailBlock['type']) => void; updateBlock: (id: string, props: Record<string, string>) => void; moveBlock: (id: string, dir: -1 | 1) => void; removeBlock: (id: string) => void; syncHtmlFromBlocks: () => void }) {
-  const { draft, addBlock, updateBlock, moveBlock, removeBlock, syncHtmlFromBlocks } = props;
-  const blockTypes = Object.keys(blockDefaults) as EmailBlock['type'][];
-  return <div><h2>Canvas block editor</h2><div className="notice">Bản MVP dùng block list + nút lên/xuống thay cho kéo thả thật. Sau này có thể thay bằng editor dạng GrapesJS/Unlayer.</div><div className="actions" style={{ margin: '12px 0' }}>{blockTypes.map((type) => <button key={type} className="btn small" onClick={() => addBlock(type)}>+ {type}</button>)}<button className="btn small primary" onClick={syncHtmlFromBlocks}>Regenerate HTML</button></div><div className="block-list">{(draft.blocks || []).map((b, idx) => <div className="block" key={b.id}><div className="block-head"><strong>{idx + 1}. {b.type}</strong><div className="actions"><button className="btn small" onClick={() => moveBlock(b.id, -1)}>↑</button><button className="btn small" onClick={() => moveBlock(b.id, 1)}>↓</button><button className="btn small danger" onClick={() => removeBlock(b.id)}>X</button></div></div>{Object.keys(blockDefaults[b.type]).map((key) => <div className="field" key={key}><label>{key}</label><textarea className="textarea" value={b.props[key] || ''} onChange={(e) => updateBlock(b.id, { [key]: e.target.value })} /></div>)}</div>)}</div></div>;
-}
-
-function VariablesTab({ variableJson, setVariableJson, variablesFound }: { variableJson: string; setVariableJson: (v: string) => void; variablesFound: string[] }) {
-  return <div><h2>Sample variables</h2><div className="notice">Điền JSON mẫu để preview. Các biến tìm thấy: {variablesFound.join(', ') || 'none'}.</div><div className="field" style={{ marginTop: 12 }}><label>Sample JSON</label><textarea className="textarea html-editor" value={variableJson} onChange={(e) => setVariableJson(e.target.value)} /></div></div>;
-}
-
-function IntegrationsTab(props: { integrations: Integration[]; integrationDraft: Partial<Integration>; setIntegrationDraft: (i: Partial<Integration>) => void; integrationConfigJson: string; setIntegrationConfigJson: (v: string) => void; saveIntegration: () => void; editIntegration: (i: Integration) => void; deleteIntegration: (i: Integration) => void }) {
-  const { integrations, integrationDraft, setIntegrationDraft, integrationConfigJson, setIntegrationConfigJson, saveIntegration, editIntegration, deleteIntegration } = props;
-  return <div><h2>Integrations</h2><div className="notice">Generic API cho phép sync tới Postmark/SendGrid/Mailchimp hoặc nền tảng bất kỳ nếu bạn cấu hình URL, method, headers và body template. SMTP chỉ dùng cho gửi test.</div><div className="row" style={{ marginTop: 12 }}><div className="field"><label>Name</label><input className="input" value={integrationDraft.name || ''} onChange={(e) => setIntegrationDraft({ ...integrationDraft, name: e.target.value })} /></div><div className="field"><label>Type</label><select className="select" value={integrationDraft.type || 'generic_api'} onChange={(e) => setIntegrationDraft({ ...integrationDraft, type: e.target.value as Integration['type'] })}><option value="generic_api">Generic API</option><option value="postmark">Postmark preset</option><option value="sendgrid">SendGrid preset</option><option value="mailchimp">Mailchimp preset</option><option value="smtp">SMTP</option></select></div></div><div className="field"><label>Config JSON</label><textarea className="textarea html-editor" value={integrationConfigJson} onChange={(e) => setIntegrationConfigJson(e.target.value)} /></div><button className="btn primary" onClick={saveIntegration}>Save integration</button><h2 style={{ marginTop: 18 }}>Saved</h2>{integrations.map((i) => <div className="integration-card" key={i.id}><header><div><strong>{i.name}</strong><div className="help">{i.type} · {i.enabled ? 'enabled' : 'disabled'}</div></div><div className="actions"><button className="btn small" onClick={() => editIntegration(i)}>Edit</button><button className="btn small danger" onClick={() => deleteIntegration(i)}>Delete</button></div></header></div>)}</div>;
-}
-
-function TestTab(props: { integrations: Integration[]; selectedIntegrationId: string; setSelectedIntegrationId: (v: string) => void; testTo: string; setTestTo: (v: string) => void; testFrom: string; setTestFrom: (v: string) => void; sendTest: () => void; syncTemplate: () => void }) {
-  const { integrations, selectedIntegrationId, setSelectedIntegrationId, testTo, setTestTo, testFrom, setTestFrom, sendTest, syncTemplate } = props;
-  return <div><h2>Send test / Sync</h2><div className="field"><label>Integration</label><select className="select" value={selectedIntegrationId} onChange={(e) => setSelectedIntegrationId(e.target.value)}><option value="">Chọn integration</option>{integrations.map((i) => <option key={i.id} value={i.id}>{i.name} ({i.type})</option>)}</select></div><div className="field"><label>To email</label><input className="input" value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="you@example.com" /></div><div className="field"><label>From email optional</label><input className="input" value={testFrom} onChange={(e) => setTestFrom(e.target.value)} placeholder="no-reply@domain.com" /></div><div className="actions"><button className="btn primary" onClick={sendTest}>Send test</button><button className="btn" onClick={syncTemplate}>Sync template API</button></div></div>;
-}
-
-function AiTab({ aiPrompt, setAiPrompt, generateAiDraft }: { aiPrompt: string; setAiPrompt: (v: string) => void; generateAiDraft: () => void }) {
-  return <div><h2>AI draft helper</h2><div className="notice">Tính năng này optional. Copy <span className="kbd">.env.example</span> thành <span className="kbd">.env.local</span> và thêm OPENAI_API_KEY nếu muốn AI tự sinh subject/html/text/sample variables.</div><div className="field" style={{ marginTop: 12 }}><label>Prompt</label><textarea className="textarea html-editor" value={aiPrompt} onChange={(e) => setAiPrompt(e.target.value)} /></div><button className="btn primary" onClick={generateAiDraft}>Generate with AI</button></div>;
 }

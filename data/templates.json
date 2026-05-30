@@ -1,0 +1,76 @@
+[
+  {
+    "id": "tpl_mpsgrwz5_w1kb3a",
+    "name": "Booking Confirmation Demo",
+    "slug": "booking-confirmation-demo",
+    "category": "transactional",
+    "description": "Template mẫu để test preview, variables, export và gửi thử.",
+    "subject": "Xác nhận yêu cầu của {{name}}",
+    "preheader": "Thông tin xác nhận và bước tiếp theo.",
+    "html": "<!doctype html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\">\n<meta name=\"supported-color-schemes\" content=\"light dark\">\n<style>\n  body { margin:0; padding:0; background:#f5f7fb; color:#101828; font-family: Arial, Helvetica, sans-serif; }\n  .email-wrap { width:100%; background:#f5f7fb; padding:24px 0; }\n  .email-card { max-width:640px; margin:0 auto; background:#ffffff; border-radius:20px; overflow:hidden; box-shadow:0 16px 40px rgba(16,24,40,.08); }\n  .email-section { padding:28px 32px; }\n  .muted { color:#667085; }\n  a.btn { display:inline-block; background:#111827; color:#ffffff !important; padding:13px 18px; border-radius:12px; text-decoration:none; font-weight:700; }\n  .info { border:1px solid #e5e7eb; background:#f9fafb; border-radius:16px; padding:16px; }\n  .qr { max-width:180px; border-radius:16px; border:1px solid #e5e7eb; padding:8px; background:#fff; }\n  @media (prefers-color-scheme: dark) {\n    body, .email-wrap { background:#0b1020 !important; color:#f9fafb !important; }\n    .email-card { background:#111827 !important; }\n    .muted { color:#cbd5e1 !important; }\n    .info { background:#1f2937 !important; border-color:#374151 !important; }\n  }\n  @media only screen and (max-width: 640px) {\n    .email-section { padding:22px 20px !important; }\n    .email-card { border-radius:0 !important; }\n  }\n</style>\n</head>\n<body>\n<div style=\"display:none; max-height:0; overflow:hidden; opacity:0;\">Thông tin xác nhận và bước tiếp theo.</div>\n<div class=\"email-wrap\">\n  <div class=\"email-card\">\n    <img src=\"https://dummyimage.com/1280x420/e0f2fe/0f172a&amp;text=Welcome+Banner\" alt=\"Welcome banner\" style=\"width:100%; display:block;\">\n<div class=\"email-section\"><h1 style=\"margin:0; font-size:28px; line-height:1.25;\">Xin chào {{name}}</h1><p class=\"muted\" style=\"margin:10px 0 0; font-size:15px; line-height:1.6;\">Cảm ơn bạn đã đồng hành cùng chúng tôi.</p></div>\n<div class=\"email-section\" style=\"padding-top:0;\"><div style=\"font-size:15px; line-height:1.75;\"><p>Đây là phần nội dung chính của email. Bạn có thể chỉnh trực tiếp HTML hoặc dùng block canvas để tạo bố cục nhanh.</p></div></div>\n<div class=\"email-section\" style=\"padding-top:0;\"><div class=\"info\"><strong>Thông tin cần lưu ý</strong><div style=\"height:8px\"></div><div class=\"muted\" style=\"font-size:14px; line-height:1.7;\">Mã tham chiếu: {{reference_code}}<br>Thời gian: {{date}}</div></div></div>\n<div class=\"email-section\" style=\"padding-top:0;\"><a class=\"btn\" href=\"{{action_url}}\">Xem chi tiết</a></div>\n<div class=\"email-section\" style=\"background:#f9fafb;\"><p class=\"muted\" style=\"font-size:13px; line-height:1.6; margin:0;\">Nếu bạn cần hỗ trợ, vui lòng phản hồi email này.</p></div>\n  </div>\n</div>\n</body>\n</html>",
+    "text": "Xin chào {{name}}, yêu cầu của bạn đã được ghi nhận. Mã tham chiếu: {{reference_code}}.",
+    "syntax": {
+      "mode": "mustache",
+      "openToken": "{{",
+      "closeToken": "}}",
+      "namePrefix": ""
+    },
+    "sampleVariables": {
+      "name": "Nguyễn Minh Anh",
+      "reference_code": "BK-2026-0001",
+      "date": "30/05/2026 14:30",
+      "action_url": "https://example.com/booking/BK-2026-0001",
+      "qr_payload": "BK-2026-0001"
+    },
+    "blocks": [
+      {
+        "id": "block_mpsgrwz5_jup9pa",
+        "type": "banner",
+        "props": {
+          "imageUrl": "https://dummyimage.com/1280x420/e0f2fe/0f172a&text=Welcome+Banner",
+          "alt": "Welcome banner"
+        }
+      },
+      {
+        "id": "block_mpsgrwz5_ofbzii",
+        "type": "heading",
+        "props": {
+          "text": "Xin chào {{name}}",
+          "subtext": "Cảm ơn bạn đã đồng hành cùng chúng tôi."
+        }
+      },
+      {
+        "id": "block_mpsgrwz5_g0pov1",
+        "type": "text",
+        "props": {
+          "html": "<p>Đây là phần nội dung chính của email. Bạn có thể chỉnh trực tiếp HTML hoặc dùng block canvas để tạo bố cục nhanh.</p>"
+        }
+      },
+      {
+        "id": "block_mpsgrwz5_wblbwf",
+        "type": "info",
+        "props": {
+          "title": "Thông tin cần lưu ý",
+          "html": "Mã tham chiếu: {{reference_code}}<br>Thời gian: {{date}}"
+        }
+      },
+      {
+        "id": "block_mpsgrwz5_82hiqx",
+        "type": "button",
+        "props": {
+          "label": "Xem chi tiết",
+          "url": "{{action_url}}"
+        }
+      },
+      {
+        "id": "block_mpsgrwz5_odko9i",
+        "type": "footer",
+        "props": {
+          "text": "Nếu bạn cần hỗ trợ, vui lòng phản hồi email này."
+        }
+      }
+    ],
+    "createdAt": "2026-05-30T14:46:37.745Z",
+    "updatedAt": "2026-05-30T14:46:37.745Z"
+  }
+]
