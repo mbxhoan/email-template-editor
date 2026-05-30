@@ -1,0 +1,38 @@
+[
+  {
+    "id": "int_postmark_sample",
+    "name": "Postmark Create/Update Template Sample",
+    "type": "postmark",
+    "enabled": true,
+    "config": {
+      "url": "https://api.postmarkapp.com/templates",
+      "method": "POST",
+      "headers": {
+        "Accept": "application/json",
+        "X-Postmark-Server-Token": "REPLACE_WITH_SERVER_TOKEN"
+      },
+      "syncBodyTemplate": "{\"Name\":\"{{name}}\",\"Alias\":\"{{slug}}\",\"Subject\":\"{{subject}}\",\"HtmlBody\":\"{{html}}\",\"TextBody\":\"{{text}}\"}",
+      "sendUrl": "https://api.postmarkapp.com/email",
+      "sendMethod": "POST",
+      "sendBodyTemplate": "{\"From\":\"{{from}}\",\"To\":\"{{to}}\",\"Subject\":\"{{subject}}\",\"HtmlBody\":\"{{html}}\",\"TextBody\":\"{{text}}\"}"
+    },
+    "createdAt": "2026-05-30T00:00:00.000Z",
+    "updatedAt": "2026-05-30T00:00:00.000Z"
+  },
+  {
+    "id": "int_smtp_sample",
+    "name": "SMTP Sample",
+    "type": "smtp",
+    "enabled": true,
+    "config": {
+      "host": "smtp.example.com",
+      "port": 587,
+      "secure": false,
+      "user": "smtp-user",
+      "pass": "smtp-password",
+      "from": "no-reply@example.com"
+    },
+    "createdAt": "2026-05-30T00:00:00.000Z",
+    "updatedAt": "2026-05-30T00:00:00.000Z"
+  }
+]
